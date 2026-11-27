@@ -4,6 +4,8 @@ Aplicação web para controle de gastos pessoais. É possível cadastrar gastos 
 
 Projeto feito para praticar o desenvolvimento web completo: front-end, API e banco de dados.
 
+![Tela do Gerenciador de Gastos](docs/tela.png)
+
 ## Funcionalidades
 
 - Cadastrar gastos (descrição, valor, data e categoria)
