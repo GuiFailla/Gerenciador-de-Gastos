@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 
 const API = 'http://127.0.0.1:8000'
+const hoje = new Date()
+const MES = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
 
 function App() {
   const [descricao, setDescricao] = useState('')
@@ -9,11 +11,16 @@ function App() {
   const [categoria, setCategoria] = useState('alimentação')
   const [gastos, setGastos] = useState([])
   const [erro, setErro] = useState('')
+  const [resumo, setResumo] = useState(null)
 
-  async function carregar() {
+    async function carregar() {
     try {
-      const resposta = await fetch(`${API}/gastos`)
-      setGastos(await resposta.json())
+      const [respGastos, respResumo] = await Promise.all([
+        fetch(`${API}/gastos`),
+        fetch(`${API}/resumo?mes=${MES}`),
+      ])
+      setGastos(await respGastos.json())
+      setResumo(await respResumo.json())
       setErro('')
     } catch {
       setErro('Não consegui falar com a API. O back-end está ligado?')
@@ -47,11 +54,37 @@ function App() {
     }
   }
 
+    async function apagar(id) {
+    try {
+      const resposta = await fetch(`${API}/gastos/${id}`, {
+        method: 'DELETE',
+      })
+      if (!resposta.ok) throw new Error('Falha ao apagar')
+      carregar()
+    } catch {
+      setErro('Não consegui apagar o gasto.')
+    }
+  }
+
   return (
     <div>
       <h1>Gerenciador de Gastos</h1>
 
       {erro && <p style={{ color: 'red' }}>{erro}</p>}
+      
+      {resumo && (
+        <div>
+          <h2>Resumo de {MES}</h2>
+          <p>Total: R$ {resumo.total.toFixed(2)}</p>
+          <ul>
+            {Object.entries(resumo.por_categoria).map(([nome, total]) => (
+              <li key={nome}>
+                {nome}: R$ {total.toFixed(2)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <form onSubmit={adicionar}>
         <input
@@ -90,7 +123,8 @@ function App() {
         {gastos.map((gasto) => (
           <li key={gasto.id}>
             {gasto.data} - {gasto.descricao} ({gasto.categoria}): R${' '}
-            {gasto.valor.toFixed(2)}
+            {gasto.valor.toFixed(2)}{' '}
+            <button onClick={() => apagar(gasto.id)}>Apagar</button>
           </li>
         ))}
       </ul>
