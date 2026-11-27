@@ -1,1 +1,1 @@
-# Gerenciador-de-Gastos
+# gerenciador-de-gastos
