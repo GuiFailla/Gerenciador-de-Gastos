@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -60,9 +61,11 @@ class Gasto(GastoEntrada):
 # --- Aplicação ---
 app = FastAPI()
 
+ORIGENS = os.getenv("FRONTEND_URL", "http://localhost:5173").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=ORIGENS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
