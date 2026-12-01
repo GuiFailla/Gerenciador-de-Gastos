@@ -23,6 +23,7 @@ function App() {
   const [valor, setValor] = useState('')
   const [data, setData] = useState('')
   const [categoria, setCategoria] = useState('alimentação')
+  const [editandoId, setEditandoId] = useState(null)
   const [gastos, setGastos] = useState([])
   const [resumo, setResumo] = useState(null)
   const [erro, setErro] = useState('')
@@ -45,23 +46,42 @@ function App() {
     carregar()
   }, [])
 
-  async function adicionar(evento) {
+  function limparFormulario() {
+    setDescricao('')
+    setValor('')
+    setData('')
+    setCategoria('alimentação')
+    setEditandoId(null)
+  }
+
+  function comecarEdicao(gasto) {
+    setEditandoId(gasto.id)
+    setDescricao(gasto.descricao)
+    setValor(String(gasto.valor))
+    setData(gasto.data)
+    setCategoria(gasto.categoria)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  async function salvar(evento) {
     evento.preventDefault()
+    const editando = editandoId !== null
     try {
-      const resposta = await fetch(`${API}/gastos`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          descricao,
-          valor: Number(valor),
-          data,
-          categoria,
-        }),
-      })
+      const resposta = await fetch(
+        editando ? `${API}/gastos/${editandoId}` : `${API}/gastos`,
+        {
+          method: editando ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            descricao,
+            valor: Number(valor),
+            data,
+            categoria,
+          }),
+        },
+      )
       if (!resposta.ok) throw new Error('Falha ao salvar')
-      setDescricao('')
-      setValor('')
-      setData('')
+      limparFormulario()
       carregar()
     } catch {
       setErro('Não consegui salvar o gasto.')
@@ -74,6 +94,7 @@ function App() {
         method: 'DELETE',
       })
       if (!resposta.ok) throw new Error('Falha ao apagar')
+      if (id === editandoId) limparFormulario()
       carregar()
     } catch {
       setErro('Não consegui apagar o gasto.')
@@ -105,8 +126,8 @@ function App() {
       )}
 
       <section className="secao">
-        <h2>Novo gasto</h2>
-        <form className="formulario" onSubmit={adicionar}>
+        <h2>{editandoId !== null ? 'Editar gasto' : 'Novo gasto'}</h2>
+        <form className="formulario" onSubmit={salvar}>
           <input
             className="largo"
             placeholder="Descrição"
@@ -139,8 +160,17 @@ function App() {
             <option value="outros">Outros</option>
           </select>
           <button className="botao largo" type="submit">
-            Adicionar
+            {editandoId !== null ? 'Salvar alterações' : 'Adicionar'}
           </button>
+          {editandoId !== null && (
+            <button
+              className="botao-secundario largo"
+              type="button"
+              onClick={limparFormulario}
+            >
+              Cancelar
+            </button>
+          )}
         </form>
       </section>
 
@@ -160,6 +190,9 @@ function App() {
                 </div>
                 <div className="direita">
                   <span className="preco">{formatarReais(gasto.valor)}</span>
+                  <button className="editar" onClick={() => comecarEdicao(gasto)}>
+                    Editar
+                  </button>
                   <button className="apagar" onClick={() => apagar(gasto.id)}>
                     Apagar
                   </button>

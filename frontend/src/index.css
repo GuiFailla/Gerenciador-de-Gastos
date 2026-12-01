@@ -240,3 +240,31 @@ body {
     font-size: 26px;
   }
 }
+
+.botao-secundario {
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.botao-secundario:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.editar {
+  padding: 6px 12px;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.12);
+  color: #c4b5fd;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.editar:hover {
+  background: rgba(139, 92, 246, 0.25);
+}
