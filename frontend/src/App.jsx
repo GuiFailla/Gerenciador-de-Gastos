@@ -17,6 +17,8 @@ const NOME_MES = hoje.toLocaleDateString('pt-BR', {
   year: 'numeric',
 })
 
+const CORES = ['#8b5cf6', '#38bdf8', '#34d399', '#f59e0b', '#f472b6']
+
 function formatarReais(valor) {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
@@ -26,9 +28,102 @@ function formatarData(data) {
   return `${dia}/${mes}/${ano}`
 }
 
-const CORES = ['#8b5cf6', '#38bdf8', '#34d399', '#f59e0b', '#f472b6']
+function Login({ aoEntrar, aviso }) {
+  const [modo, setModo] = useState('entrar')
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(false)
 
-function App() {
+  async function enviar(evento) {
+    evento.preventDefault()
+    setCarregando(true)
+    setErro('')
+    try {
+      const caminho = modo === 'entrar' ? '/entrar' : '/registrar'
+      const resposta = await fetch(`${API}${caminho}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, senha }),
+      })
+      const dados = await resposta.json()
+      if (!resposta.ok) {
+        setErro(
+          typeof dados.detail === 'string'
+            ? dados.detail
+            : 'Confira o e-mail e a senha (mínimo de 6 caracteres).',
+        )
+        return
+      }
+      aoEntrar(dados.token, dados.email)
+    } catch {
+      setErro('Não consegui falar com a API. O back-end está ligado?')
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  function trocarModo() {
+    setModo(modo === 'entrar' ? 'registrar' : 'entrar')
+    setErro('')
+  }
+
+  return (
+    <div className="app">
+      <h1 className="titulo">Gerenciador de Gastos</h1>
+
+      {(erro || aviso) && <div className="erro">{erro || aviso}</div>}
+
+      <section className="secao">
+        <h2>{modo === 'entrar' ? 'Entrar' : 'Criar conta'}</h2>
+        <form className="formulario" onSubmit={enviar}>
+          <input
+            className="largo"
+            type="email"
+            placeholder="E-mail"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            className="largo"
+            type="password"
+            placeholder="Senha (mínimo de 6 caracteres)"
+            autoComplete={
+              modo === 'entrar' ? 'current-password' : 'new-password'
+            }
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            minLength={6}
+            required
+          />
+          <button className="botao largo" type="submit" disabled={carregando}>
+            {carregando
+              ? 'Aguarde...'
+              : modo === 'entrar'
+                ? 'Entrar'
+                : 'Criar conta'}
+          </button>
+        </form>
+        {carregando && (
+          <p className="dica">
+            Na primeira vez do dia, o servidor pode levar cerca de um minuto
+            para acordar.
+          </p>
+        )}
+        <p className="troca">
+          {modo === 'entrar' ? 'Ainda não tem conta? ' : 'Já tem conta? '}
+          <button type="button" onClick={trocarModo}>
+            {modo === 'entrar' ? 'Criar conta' : 'Entrar'}
+          </button>
+        </p>
+      </section>
+    </div>
+  )
+}
+
+function Painel({ token, email, aoSair }) {
   const [descricao, setDescricao] = useState('')
   const [valor, setValor] = useState('')
   const [data, setData] = useState('')
@@ -38,11 +133,27 @@ function App() {
   const [resumo, setResumo] = useState(null)
   const [erro, setErro] = useState('')
 
+  // faz o pedido já com o token; se a sessão venceu, volta para o login
+  async function pedir(caminho, opcoes = {}) {
+    const resposta = await fetch(`${API}${caminho}`, {
+      ...opcoes,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    })
+    if (resposta.status === 401 || resposta.status === 403) {
+      aoSair('Sua sessão expirou. Entre de novo.')
+      throw new Error('sessao')
+    }
+    return resposta
+  }
+
   async function carregar() {
     try {
       const [respGastos, respResumo] = await Promise.all([
-        fetch(`${API}/gastos`),
-        fetch(`${API}/resumo?mes=${MES}`),
+        pedir('/gastos'),
+        pedir(`/resumo?mes=${MES}`),
       ])
       setGastos(await respGastos.json())
       setResumo(await respResumo.json())
@@ -77,11 +188,10 @@ function App() {
     evento.preventDefault()
     const editando = editandoId !== null
     try {
-      const resposta = await fetch(
-        editando ? `${API}/gastos/${editandoId}` : `${API}/gastos`,
+      const resposta = await pedir(
+        editando ? `/gastos/${editandoId}` : '/gastos',
         {
           method: editando ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             descricao,
             valor: Number(valor),
@@ -100,9 +210,7 @@ function App() {
 
   async function apagar(id) {
     try {
-      const resposta = await fetch(`${API}/gastos/${id}`, {
-        method: 'DELETE',
-      })
+      const resposta = await pedir(`/gastos/${id}`, { method: 'DELETE' })
       if (!resposta.ok) throw new Error('Falha ao apagar')
       if (id === editandoId) limparFormulario()
       carregar()
@@ -111,7 +219,7 @@ function App() {
     }
   }
 
-    const dadosGrafico = resumo
+  const dadosGrafico = resumo
     ? Object.entries(resumo.por_categoria).map(([nome, total]) => ({
         nome,
         total,
@@ -120,7 +228,15 @@ function App() {
 
   return (
     <div className="app">
-      <h1 className="titulo">Gerenciador de Gastos</h1>
+      <div className="cabecalho">
+        <h1 className="titulo">Gerenciador de Gastos</h1>
+        <div className="usuario">
+          <span>{email}</span>
+          <button className="sair" onClick={() => aoSair()}>
+            Sair
+          </button>
+        </div>
+      </div>
 
       {erro && <div className="erro">{erro}</div>}
 
@@ -137,7 +253,7 @@ function App() {
                 <span>{nome}</span>
                 <strong>{formatarReais(total)}</strong>
               </div>
-                        ))}
+            ))}
           </div>
 
           {dadosGrafico.length > 0 && (
@@ -253,6 +369,34 @@ function App() {
       </section>
     </div>
   )
+}
+
+function App() {
+  const [token, setToken] = useState(() => localStorage.getItem('token'))
+  const [email, setEmail] = useState(() => localStorage.getItem('email'))
+  const [aviso, setAviso] = useState('')
+
+  function entrar(novoToken, novoEmail) {
+    localStorage.setItem('token', novoToken)
+    localStorage.setItem('email', novoEmail)
+    setToken(novoToken)
+    setEmail(novoEmail)
+    setAviso('')
+  }
+
+  function sair(mensagem = '') {
+    localStorage.removeItem('token')
+    localStorage.removeItem('email')
+    setToken(null)
+    setEmail(null)
+    setAviso(mensagem)
+  }
+
+  if (!token) {
+    return <Login aoEntrar={entrar} aviso={aviso} />
+  }
+
+  return <Painel token={token} email={email} aoSair={sair} />
 }
 
 export default App
