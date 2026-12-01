@@ -268,3 +268,12 @@ body {
 .editar:hover {
   background: rgba(139, 92, 246, 0.25);
 }
+
+.grafico {
+  margin-top: 20px;
+}
+
+.recharts-legend-item-text {
+  color: var(--texto-suave) !important;
+  text-transform: capitalize;
+}

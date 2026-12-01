@@ -1,4 +1,12 @@
 import { useEffect, useState } from 'react'
+import {
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts'
 
 const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
@@ -17,6 +25,8 @@ function formatarData(data) {
   const [ano, mes, dia] = data.split('-')
   return `${dia}/${mes}/${ano}`
 }
+
+const CORES = ['#8b5cf6', '#38bdf8', '#34d399', '#f59e0b', '#f472b6']
 
 function App() {
   const [descricao, setDescricao] = useState('')
@@ -101,6 +111,13 @@ function App() {
     }
   }
 
+    const dadosGrafico = resumo
+    ? Object.entries(resumo.por_categoria).map(([nome, total]) => ({
+        nome,
+        total,
+      }))
+    : []
+
   return (
     <div className="app">
       <h1 className="titulo">Gerenciador de Gastos</h1>
@@ -120,8 +137,40 @@ function App() {
                 <span>{nome}</span>
                 <strong>{formatarReais(total)}</strong>
               </div>
-            ))}
+                        ))}
           </div>
+
+          {dadosGrafico.length > 0 && (
+            <div className="grafico">
+              <ResponsiveContainer width="100%" height={260}>
+                <PieChart>
+                  <Pie
+                    data={dadosGrafico}
+                    dataKey="total"
+                    nameKey="nome"
+                    innerRadius={60}
+                    outerRadius={95}
+                    paddingAngle={3}
+                    stroke="none"
+                  >
+                    {dadosGrafico.map((item, i) => (
+                      <Cell key={item.nome} fill={CORES[i % CORES.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(valor) => formatarReais(valor)}
+                    contentStyle={{
+                      background: '#0f1626',
+                      border: '1px solid #1f2a44',
+                      borderRadius: 10,
+                    }}
+                    itemStyle={{ color: '#e5e7eb' }}
+                  />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </section>
       )}
 
