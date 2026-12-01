@@ -6,6 +6,10 @@ Projeto feito para praticar o desenvolvimento web completo: front-end, API e ban
 
 ![Tela do Gerenciador de Gastos](docs/tela.png)
 
+**Acesse online:** https://gerenciador-de-gastos-two.vercel.app
+
+> O back-end roda em um plano gratuito e "dorme" quando fica sem uso. O primeiro acesso pode levar cerca de um minuto para carregar.
+
 ## Funcionalidades
 
 - Cadastrar gastos (descrição, valor, data e categoria)
@@ -24,7 +28,12 @@ Projeto feito para praticar o desenvolvimento web completo: front-end, API e ban
 - Python
 - FastAPI
 - SQLAlchemy
-- SQLite
+- PostgreSQL em produção e SQLite no desenvolvimento local
+
+**Hospedagem**
+- Vercel (front-end)
+- Render (back-end)
+- Neon (banco de dados)
 
 ## Como rodar o projeto
 
@@ -79,4 +88,4 @@ Abra `http://localhost:5173` no navegador.
 - [ ] Editar gastos pela tela
 - [ ] Login e contas de usuário
 - [ ] Gráficos por categoria
-- [ ] Publicar a aplicação online
+- [x] Publicar a aplicação online
