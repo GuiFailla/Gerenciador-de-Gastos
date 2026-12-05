@@ -14,6 +14,7 @@ const hoje = new Date()
 const MES_ATUAL = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
 
 const CORES = ['#8b5cf6', '#38bdf8', '#34d399', '#f59e0b', '#f472b6']
+const CATEGORIAS = ['alimentação', 'transporte', 'lazer', 'outros']
 
 function formatarReais(valor) {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -22,6 +23,10 @@ function formatarReais(valor) {
 function formatarData(data) {
   const [ano, mes, dia] = data.split('-')
   return `${dia}/${mes}/${ano}`
+}
+
+function primeiraMaiuscula(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
 // '2026-12' vira 'dezembro de 2026'
@@ -144,6 +149,9 @@ function Painel({ token, email, aoSair }) {
   const [mesSelecionado, setMesSelecionado] = useState(MES_ATUAL)
   const [gastos, setGastos] = useState([])
   const [resumo, setResumo] = useState(null)
+  const [metas, setMetas] = useState([])
+  const [categoriaMeta, setCategoriaMeta] = useState('alimentação')
+  const [limiteMeta, setLimiteMeta] = useState('')
   const [erro, setErro] = useState('')
 
   // faz o pedido já com o token; se a sessão venceu, volta para o login
@@ -164,12 +172,15 @@ function Painel({ token, email, aoSair }) {
 
   async function carregar() {
     try {
-      const [respGastos, respResumo] = await Promise.all([
+      const [respGastos, respResumo, respMetas] = await Promise.all([
         pedir('/gastos'),
         pedir(`/resumo?mes=${mesSelecionado}`),
+        pedir('/metas'),
       ])
       setGastos(await respGastos.json())
       setResumo(await respResumo.json())
+      const dadosMetas = await respMetas.json()
+      setMetas(Array.isArray(dadosMetas) ? dadosMetas : [])
       setErro('')
     } catch {
       setErro('Não consegui falar com a API. O back-end está ligado?')
@@ -238,6 +249,45 @@ function Painel({ token, email, aoSair }) {
     } catch {
       setErro('Não consegui apagar o gasto.')
     }
+  }
+
+  async function definirMeta(evento) {
+    evento.preventDefault()
+    try {
+      const resposta = await pedir(
+        `/metas/${encodeURIComponent(categoriaMeta)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ limite: Number(limiteMeta) }),
+        },
+      )
+      if (!resposta.ok) throw new Error('Falha ao salvar a meta')
+      setLimiteMeta('')
+      carregar()
+    } catch {
+      setErro('Não consegui salvar a meta.')
+    }
+  }
+
+  async function apagarMeta(nomeCategoria) {
+    try {
+      const resposta = await pedir(
+        `/metas/${encodeURIComponent(nomeCategoria)}`,
+        { method: 'DELETE' },
+      )
+      if (!resposta.ok) throw new Error('Falha ao apagar a meta')
+      carregar()
+    } catch {
+      setErro('Não consegui remover a meta.')
+    }
+  }
+
+  // quanto já foi gasto em uma categoria no mês que está na tela
+  function gastoDaCategoria(nomeCategoria) {
+    if (!resumo) return 0
+    return Object.entries(resumo.por_categoria)
+      .filter(([nome]) => nome.toLowerCase() === nomeCategoria)
+      .reduce((soma, [, total]) => soma + total, 0)
   }
 
   const gastosDoMes = gastos.filter((gasto) =>
@@ -341,6 +391,83 @@ function Painel({ token, email, aoSair }) {
       )}
 
       <section className="secao">
+        <h2>Metas de {nomeDoMes(mesSelecionado)}</h2>
+        {metas.length === 0 ? (
+          <p className="vazio">
+            Nenhuma meta definida. Escolha uma categoria e um limite mensal
+            abaixo.
+          </p>
+        ) : (
+          <ul className="metas">
+            {metas.map((meta) => {
+              const gasto = gastoDaCategoria(meta.categoria)
+              const percentual = (gasto / meta.limite) * 100
+              const estourou = gasto > meta.limite
+              const nivel = estourou
+                ? 'estourou'
+                : percentual >= 80
+                  ? 'alerta'
+                  : 'ok'
+              return (
+                <li className="meta" key={meta.categoria}>
+                  <div className="meta-topo">
+                    <span className="meta-nome">{meta.categoria}</span>
+                    <span className="meta-valores">
+                      {formatarReais(gasto)} de {formatarReais(meta.limite)}
+                    </span>
+                  </div>
+                  <div className="barra">
+                    <div
+                      className={`barra-preenchida ${nivel}`}
+                      style={{ width: `${Math.min(percentual, 100)}%` }}
+                    />
+                  </div>
+                  <div className="meta-rodape">
+                    <span className={`meta-mensagem ${nivel}`}>
+                      {estourou
+                        ? `Meta ultrapassada em ${formatarReais(gasto - meta.limite)}`
+                        : `Restam ${formatarReais(meta.limite - gasto)}`}
+                    </span>
+                    <button
+                      className="apagar"
+                      onClick={() => apagarMeta(meta.categoria)}
+                    >
+                      Remover
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        <form className="formulario formulario-meta" onSubmit={definirMeta}>
+          <select
+            value={categoriaMeta}
+            onChange={(e) => setCategoriaMeta(e.target.value)}
+          >
+            {CATEGORIAS.map((nome) => (
+              <option key={nome} value={nome}>
+                {primeiraMaiuscula(nome)}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            placeholder="Limite mensal"
+            value={limiteMeta}
+            onChange={(e) => setLimiteMeta(e.target.value)}
+            required
+          />
+          <button className="botao largo" type="submit">
+            Definir meta
+          </button>
+        </form>
+      </section>
+
+      <section className="secao">
         <h2>{editandoId !== null ? 'Editar gasto' : 'Novo gasto'}</h2>
         <form className="formulario" onSubmit={salvar}>
           <input
@@ -369,10 +496,11 @@ function Painel({ token, email, aoSair }) {
             value={categoria}
             onChange={(e) => setCategoria(e.target.value)}
           >
-            <option value="alimentação">Alimentação</option>
-            <option value="transporte">Transporte</option>
-            <option value="lazer">Lazer</option>
-            <option value="outros">Outros</option>
+            {CATEGORIAS.map((nome) => (
+              <option key={nome} value={nome}>
+                {primeiraMaiuscula(nome)}
+              </option>
+            ))}
           </select>
           <button className="botao largo" type="submit">
             {editandoId !== null ? 'Salvar alterações' : 'Adicionar'}

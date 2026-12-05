@@ -7,7 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Date, Float, ForeignKey, String, create_engine, select
+from sqlalchemy import (
+    Date,
+    Float,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    create_engine,
+    select,
+)
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -53,6 +61,16 @@ class GastoDB(Base):
     data: Mapped[date] = mapped_column(Date)
     categoria: Mapped[str] = mapped_column(String)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+
+class MetaDB(Base):
+    __tablename__ = "metas"
+    # cada usuário tem no máximo uma meta por categoria
+    __table_args__ = (UniqueConstraint("usuario_id", "categoria"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    categoria: Mapped[str] = mapped_column(String)
+    limite: Mapped[float] = mapped_column(Float)    
 
 
 Base.metadata.create_all(engine)
@@ -128,6 +146,14 @@ class Gasto(GastoEntrada):
     model_config = ConfigDict(from_attributes=True)
     id: int
 
+class MetaEntrada(BaseModel):
+    limite: float = Field(gt=0)
+
+
+class Meta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    categoria: str
+    limite: float
 
 # --- Aplicação ---
 app = FastAPI()
@@ -247,6 +273,74 @@ def resumo_do_mes(
             status_code=400,
             detail="Use o formato AAAA-MM, por exemplo 2026-12",
         )
+
+    total = 0.0
+    por_categoria = {}
+
+    consulta = select(GastoDB).where(GastoDB.usuario_id == usuario.id)
+    for gasto in db.scalars(consulta).all():
+        if gasto.data.year == ano and gasto.data.month == numero_mes:
+            total += gasto.valor
+            atual = por_categoria.get(gasto.categoria, 0)
+            por_categoria[gasto.categoria] = round(atual + gasto.valor, 2)
+
+    return {"mes": mes, "total": round(total, 2), "por_categoria": por_categoria}
+
+
+# --- Metas de gasto (por categoria, valor mensal) ---
+
+    # --- Metas de gasto (por categoria, valor mensal) ---
+def buscar_meta(db: Session, categoria: str, usuario: UsuarioDB):
+    consulta = select(MetaDB).where(
+        MetaDB.usuario_id == usuario.id, MetaDB.categoria == categoria
+    )
+    return db.scalar(consulta)
+
+
+@app.get("/metas", response_model=list[Meta])
+def listar_metas(
+    db: Session = Depends(get_db),
+    usuario: UsuarioDB = Depends(usuario_atual),
+):
+    consulta = (
+        select(MetaDB)
+        .where(MetaDB.usuario_id == usuario.id)
+        .order_by(MetaDB.categoria)
+    )
+    return db.scalars(consulta).all()
+
+
+@app.put("/metas/{categoria}", response_model=Meta)
+def definir_meta(
+    categoria: str,
+    dados: MetaEntrada,
+    db: Session = Depends(get_db),
+    usuario: UsuarioDB = Depends(usuario_atual),
+):
+    categoria = categoria.strip().lower()
+    meta = buscar_meta(db, categoria, usuario)
+    if meta is None:
+        meta = MetaDB(usuario_id=usuario.id, categoria=categoria, limite=dados.limite)
+        db.add(meta)
+    else:
+        meta.limite = dados.limite
+    db.commit()
+    db.refresh(meta)
+    return meta
+
+
+@app.delete("/metas/{categoria}")
+def apagar_meta(
+    categoria: str,
+    db: Session = Depends(get_db),
+    usuario: UsuarioDB = Depends(usuario_atual),
+):
+    meta = buscar_meta(db, categoria.strip().lower(), usuario)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Meta não encontrada")
+    db.delete(meta)
+    db.commit()
+    return {"mensagem": "Meta apagada"}    
 
     total = 0.0
     por_categoria = {}

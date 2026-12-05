@@ -381,3 +381,76 @@ body {
 .mes-atual:hover {
   background: rgba(255, 255, 255, 0.05);
 }
+
+.metas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.meta-topo,
+.meta-rodape {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.meta-nome {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.meta-valores {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.barra {
+  height: 10px;
+  margin: 8px 0;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+
+.barra-preenchida {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s;
+}
+
+.barra-preenchida.ok {
+  background: #34d399;
+}
+
+.barra-preenchida.alerta {
+  background: #f59e0b;
+}
+
+.barra-preenchida.estourou {
+  background: #ef4444;
+}
+
+.meta-mensagem {
+  font-size: 13px;
+}
+
+.meta-mensagem.ok {
+  color: #6ee7b7;
+}
+
+.meta-mensagem.alerta {
+  color: #fcd34d;
+}
+
+.meta-mensagem.estourou {
+  color: #fca5a5;
+}
+
+.formulario-meta {
+  margin-top: 18px;
+}

@@ -135,3 +135,60 @@ def test_resumo_com_mes_invalido(client, auth):
     cabecalho = auth()
     resposta = client.get("/resumo?mes=dezembro", headers=cabecalho)
     assert resposta.status_code == 400
+
+
+# --- metas ---
+def test_metas_exigem_login(client):
+    resposta = client.get("/metas")
+    assert resposta.status_code in (401, 403)
+
+
+def test_definir_e_listar_meta(client, auth):
+    cabecalho = auth()
+    resposta = client.put(
+        "/metas/alimentação", json={"limite": 500}, headers=cabecalho
+    )
+    assert resposta.status_code == 200
+    assert resposta.json() == {"categoria": "alimentação", "limite": 500}
+
+    lista = client.get("/metas", headers=cabecalho).json()
+    assert lista == [{"categoria": "alimentação", "limite": 500}]
+
+
+def test_atualizar_meta_existente(client, auth):
+    cabecalho = auth()
+    client.put("/metas/lazer", json={"limite": 200}, headers=cabecalho)
+    client.put("/metas/lazer", json={"limite": 350}, headers=cabecalho)
+
+    lista = client.get("/metas", headers=cabecalho).json()
+    assert len(lista) == 1
+    assert lista[0]["limite"] == 350
+
+
+def test_meta_com_limite_invalido(client, auth):
+    cabecalho = auth()
+    zero = client.put("/metas/lazer", json={"limite": 0}, headers=cabecalho)
+    negativo = client.put("/metas/lazer", json={"limite": -5}, headers=cabecalho)
+    assert zero.status_code == 422
+    assert negativo.status_code == 422
+
+
+def test_metas_sao_separadas_por_usuario(client, auth):
+    primeiro = auth("um@exemplo.com")
+    segundo = auth("dois@exemplo.com")
+    client.put("/metas/lazer", json={"limite": 200}, headers=primeiro)
+
+    assert client.get("/metas", headers=segundo).json() == []
+
+
+def test_apagar_meta(client, auth):
+    cabecalho = auth()
+    client.put("/metas/lazer", json={"limite": 200}, headers=cabecalho)
+
+    resposta = client.delete("/metas/lazer", headers=cabecalho)
+    assert resposta.status_code == 200
+    assert client.get("/metas", headers=cabecalho).json() == []
+
+    # apagar de novo: a meta não existe mais
+    outra = client.delete("/metas/lazer", headers=cabecalho)
+    assert outra.status_code == 404
