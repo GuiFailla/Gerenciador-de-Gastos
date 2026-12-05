@@ -19,6 +19,8 @@ Projeto feito para praticar o desenvolvimento web completo: front-end, API e ban
 - Resumo do mês com total e total por categoria
 - Gráfico de gastos por categoria
 - Dados guardados em banco de dados (PostgreSQL em produção e SQLite no desenvolvimento local)
+- Navegação entre meses, com resumo, gráfico e lista de gastos de cada mês
+- Metas mensais de gasto por categoria, com barra de progresso e alerta quando o limite é ultrapassado
 
 ## Tecnologias
 
@@ -86,7 +88,7 @@ Abra `http://localhost:5173` no navegador.
 
 ## Testes
 
-Os testes automatizados da API usam `pytest` e rodam a cada push, pelo GitHub Actions. Eles cobrem cadastro e login, rotas protegidas, o CRUD de gastos, o resumo do mês e o isolamento entre usuários (uma pessoa não acessa os gastos de outra).
+Eles cobrem cadastro e login, rotas protegidas, o CRUD de gastos, o resumo do mês, as metas de gasto e o isolamento entre usuários (uma pessoa não acessa os dados de outra).
 
 Para rodar no seu computador, com o ambiente virtual ativo:
 
@@ -118,8 +120,11 @@ Os testes usam um banco SQLite separado (`teste.db`) e não encostam em nenhum b
 | PUT | `/gastos/{id}` | Edita um gasto |
 | DELETE | `/gastos/{id}` | Apaga um gasto |
 | GET | `/resumo?mes=AAAA-MM` | Total do mês e por categoria |
+| GET | `/metas` | Lista as metas do usuário |
+| PUT | `/metas/{categoria}` | Cria ou atualiza a meta mensal de uma categoria |
+| DELETE | `/metas/{categoria}` | Remove a meta de uma categoria |
 
-As rotas de gastos e de resumo exigem o cabeçalho `Authorization: Bearer <token>`.
+As rotas de gastos, de resumo e de metas exigem o cabeçalho `Authorization: Bearer <token>`.
 
 ## Próximos passos
 
@@ -129,5 +134,6 @@ As rotas de gastos e de resumo exigem o cabeçalho `Authorization: Bearer <token
 - [x] Gráficos por categoria
 - [x] Publicar a aplicação online
 - [x] Testes automatizados e integração contínua (GitHub Actions)
-- [ ] Metas de gasto por categoria
+- [x] Metas de gasto por categoria
+- [x] Navegação entre meses
 - [ ] Exportar os gastos em CSV
