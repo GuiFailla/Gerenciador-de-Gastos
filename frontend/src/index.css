@@ -335,3 +335,49 @@ body {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.titulo-mes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.titulo-mes h2 {
+  margin: 0;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.seta {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie-2);
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.seta:hover {
+  border-color: var(--destaque);
+}
+
+.mes-atual {
+  display: block;
+  margin: -4px auto 16px;
+  padding: 4px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mes-atual:hover {
+  background: rgba(255, 255, 255, 0.05);
+}

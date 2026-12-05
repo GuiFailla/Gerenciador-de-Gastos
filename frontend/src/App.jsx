@@ -11,11 +11,7 @@ import {
 const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
 const hoje = new Date()
-const MES = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
-const NOME_MES = hoje.toLocaleDateString('pt-BR', {
-  month: 'long',
-  year: 'numeric',
-})
+const MES_ATUAL = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`
 
 const CORES = ['#8b5cf6', '#38bdf8', '#34d399', '#f59e0b', '#f472b6']
 
@@ -26,6 +22,22 @@ function formatarReais(valor) {
 function formatarData(data) {
   const [ano, mes, dia] = data.split('-')
   return `${dia}/${mes}/${ano}`
+}
+
+// '2026-12' vira 'dezembro de 2026'
+function nomeDoMes(mes) {
+  const [ano, numero] = mes.split('-').map(Number)
+  return new Date(ano, numero - 1, 1).toLocaleDateString('pt-BR', {
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+// soma (ou subtrai) meses: somarMeses('2026-12', 1) devolve '2027-01'
+function somarMeses(mes, quantidade) {
+  const [ano, numero] = mes.split('-').map(Number)
+  const data = new Date(ano, numero - 1 + quantidade, 1)
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`
 }
 
 function Login({ aoEntrar, aviso }) {
@@ -129,6 +141,7 @@ function Painel({ token, email, aoSair }) {
   const [data, setData] = useState('')
   const [categoria, setCategoria] = useState('alimentação')
   const [editandoId, setEditandoId] = useState(null)
+  const [mesSelecionado, setMesSelecionado] = useState(MES_ATUAL)
   const [gastos, setGastos] = useState([])
   const [resumo, setResumo] = useState(null)
   const [erro, setErro] = useState('')
@@ -153,7 +166,7 @@ function Painel({ token, email, aoSair }) {
     try {
       const [respGastos, respResumo] = await Promise.all([
         pedir('/gastos'),
-        pedir(`/resumo?mes=${MES}`),
+        pedir(`/resumo?mes=${mesSelecionado}`),
       ])
       setGastos(await respGastos.json())
       setResumo(await respResumo.json())
@@ -163,9 +176,10 @@ function Painel({ token, email, aoSair }) {
     }
   }
 
+  // recarrega sempre que o mês escolhido muda
   useEffect(() => {
     carregar()
-  }, [])
+  }, [mesSelecionado])
 
   function limparFormulario() {
     setDescricao('')
@@ -201,8 +215,15 @@ function Painel({ token, email, aoSair }) {
         },
       )
       if (!resposta.ok) throw new Error('Falha ao salvar')
+
+      const mesDoGasto = data.slice(0, 7)
       limparFormulario()
-      carregar()
+      if (mesDoGasto !== mesSelecionado) {
+        // pula para o mês do gasto; o useEffect recarrega os dados
+        setMesSelecionado(mesDoGasto)
+      } else {
+        carregar()
+      }
     } catch {
       setErro('Não consegui salvar o gasto.')
     }
@@ -218,6 +239,10 @@ function Painel({ token, email, aoSair }) {
       setErro('Não consegui apagar o gasto.')
     }
   }
+
+  const gastosDoMes = gastos.filter((gasto) =>
+    gasto.data.startsWith(mesSelecionado),
+  )
 
   const dadosGrafico = resumo
     ? Object.entries(resumo.por_categoria).map(([nome, total]) => ({
@@ -242,7 +267,32 @@ function Painel({ token, email, aoSair }) {
 
       {resumo && (
         <section className="secao">
-          <h2>Resumo de {NOME_MES}</h2>
+          <div className="titulo-mes">
+            <button
+              className="seta"
+              aria-label="Mês anterior"
+              onClick={() => setMesSelecionado(somarMeses(mesSelecionado, -1))}
+            >
+              ‹
+            </button>
+            <h2>Resumo de {nomeDoMes(mesSelecionado)}</h2>
+            <button
+              className="seta"
+              aria-label="Próximo mês"
+              onClick={() => setMesSelecionado(somarMeses(mesSelecionado, 1))}
+            >
+              ›
+            </button>
+          </div>
+          {mesSelecionado !== MES_ATUAL && (
+            <button
+              className="mes-atual"
+              onClick={() => setMesSelecionado(MES_ATUAL)}
+            >
+              Voltar para o mês atual
+            </button>
+          )}
+
           <div className="cartoes">
             <div className="cartao total">
               <span>Total</span>
@@ -340,12 +390,12 @@ function Painel({ token, email, aoSair }) {
       </section>
 
       <section className="secao">
-        <h2>Seus gastos</h2>
-        {gastos.length === 0 ? (
-          <p className="vazio">Nenhum gasto cadastrado ainda.</p>
+        <h2>Gastos de {nomeDoMes(mesSelecionado)}</h2>
+        {gastosDoMes.length === 0 ? (
+          <p className="vazio">Nenhum gasto neste mês.</p>
         ) : (
           <ul className="lista">
-            {gastos.map((gasto) => (
+            {gastosDoMes.map((gasto) => (
               <li className="gasto" key={gasto.id}>
                 <div>
                   <div className="nome">{gasto.descricao}</div>
