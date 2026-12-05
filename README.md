@@ -1,5 +1,7 @@
 # Gerenciador de Gastos
 
+![Testes](https://github.com/GuiFailla/Gerenciador-de-Gastos/actions/workflows/testes.yml/badge.svg)
+
 Aplicação web para controle de gastos pessoais. É possível cadastrar gastos com categoria e data, apagá-los e ver o resumo do mês, com o total geral e o total por categoria.
 
 Projeto feito para praticar o desenvolvimento web completo: front-end, API e banco de dados.
@@ -82,6 +84,20 @@ npm run dev
 
 Abra `http://localhost:5173` no navegador.
 
+## Testes
+
+Os testes automatizados da API usam `pytest` e rodam a cada push, pelo GitHub Actions. Eles cobrem cadastro e login, rotas protegidas, o CRUD de gastos, o resumo do mês e o isolamento entre usuários (uma pessoa não acessa os gastos de outra).
+
+Para rodar no seu computador, com o ambiente virtual ativo:
+
+```
+cd backend
+pip install -r requirements-dev.txt
+pytest -v
+```
+
+Os testes usam um banco SQLite separado (`teste.db`) e não encostam em nenhum banco de verdade.
+
 ## Variáveis de ambiente (produção)
 
 | Onde | Variável | Para que serve |
@@ -112,6 +128,6 @@ As rotas de gastos e de resumo exigem o cabeçalho `Authorization: Bearer <token
 - [x] Login e contas de usuário
 - [x] Gráficos por categoria
 - [x] Publicar a aplicação online
-- [ ] Testes automatizados
+- [x] Testes automatizados e integração contínua (GitHub Actions)
 - [ ] Metas de gasto por categoria
 - [ ] Exportar os gastos em CSV
